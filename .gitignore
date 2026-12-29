@@ -1,0 +1,28 @@
+# Environment files and local secrets (never commit real values)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Dependencies and build output
+node_modules/
+vendor/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local logs, caches, and test artifacts
+*.log
+.phpunit.result.cache
+.phpunit.cache/
+build/
+test-results/
+playwright-report/
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
