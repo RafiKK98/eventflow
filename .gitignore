@@ -1,28 +1,31 @@
-# Environment files and local secrets (never commit real values)
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+
+# Environment files & secrets (never commit!)
 .env
 .env.*
 !.env.example
-!.env.*.example
-*.pem
-*.key
 
-# Dependencies and build output
-node_modules/
-vendor/
-dist/
+# Testing & coverage
 coverage/
-*.tsbuildinfo
-
-# Local logs, caches, and test artifacts
-*.log
-.phpunit.result.cache
-.phpunit.cache/
-build/
 test-results/
 playwright-report/
 
-# Editor and OS files
-.idea/
-.vscode/
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Misc
 .DS_Store
 Thumbs.db
+*.tsbuildinfo
+next-env.d.ts
+.vercel/

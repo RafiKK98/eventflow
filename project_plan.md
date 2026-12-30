@@ -1,13 +1,12 @@
 # EventFlow --- Project Plan
 
 > **Purpose:** This document is the implementation source of truth for
-> OpenCode and contributors.
+> Antigravity and contributors.
 >
 > **Product:** EventFlow --- a full-stack event discovery, reservation,
 > ticketing, and check-in platform.
 >
-> **Development environment:** Windows with Laravel Herd. Do not require
-> Docker for local development.
+> **Development environment:** Windows with Node.js/pnpm, Neon PostgreSQL, and native RabbitMQ/Jenkins. Do not require Docker for local development.
 >
 > **Delivery approach:** Milestone-based implementation with Jenkins CI
 > established in M0 and maintained throughout.
@@ -33,16 +32,13 @@ automated testing, and CI/CD.
 
 ### Primary goals
 
--   Build a maintainable Laravel modular monolith with a versioned REST
-    API.
--   Build a separate React SPA using TypeScript and shadcn/ui.
--   Use PostgreSQL as the primary persistent database.
+-   Build a maintainable full-stack Next.js modular monolith using the App Router.
+-   Use TypeScript across the application and keep UI, server logic, and workers in one repository.
+-   Use Neon-hosted PostgreSQL as the primary persistent database.
 -   Use RabbitMQ for meaningful asynchronous workflows.
 -   Establish Jenkins CI from the first milestone, not at the end.
--   Develop and run the application locally through Laravel Herd and
-    native Windows services.
--   Provide Dockerfiles and deployment assets for remote Linux image
-    builds and production deployment only.
+-   Develop locally on Windows using the pinned Node.js/pnpm toolchain, Neon PostgreSQL, and native Windows services.
+-   Provide Dockerfiles and deployment assets for remote Linux image builds and production deployment only; Docker is not part of local development.
 -   Maintain automated tests and documentation throughout
     implementation.
 
@@ -65,99 +61,58 @@ data.
 
 ## 2. Technology stack
 
-Use compatible, stable releases at project initialization. Do not
-blindly upgrade major versions during milestone implementation. Record
-exact versions in the repository and update this plan if a deliberate
-version change is required.
+Use compatible, stable releases at project initialization. Do not blindly upgrade major versions during milestone implementation. Record exact versions in the repository and update this plan if a deliberate version change is required.
 
-  -----------------------------------------------------------------------
-  Area                                Technology
-  ----------------------------------- -----------------------------------
-  Backend                             PHP and Laravel
+| Area | Technology |
+|---|---|
+| Full-stack framework | Next.js App Router (React Server Components and Client Components where appropriate) |
+| Language | TypeScript, strict mode |
+| Runtime/package manager | Node.js LTS pinned in `.nvmrc`; pnpm with committed lockfile |
+| UI | shadcn/ui, Radix UI primitives, Tailwind CSS |
+| Icons | Lucide React |
+| Routing | Next.js App Router; do not add React Router |
+| Server state/data fetching | Server Components for initial reads; TanStack Query only for client-side server state that benefits from it |
+| Client state | Zustand only where genuinely needed |
+| Forms | React Hook Form |
+| Validation | Zod at all trust boundaries; shared schemas where practical |
+| Database | Neon PostgreSQL |
+| ORM/query layer | Drizzle ORM with `pg` driver; use parameterized SQL/Drizzle and explicit transactions for critical workflows |
+| Database migrations | Drizzle Kit; direct Neon connection for migrations |
+| Authentication | Evaluate Better Auth and Auth.js at M0; select one after verifying current Next.js, Neon, session, email verification, and RBAC compatibility. Prefer database-backed sessions and secure cookies. Record the decision before M1. |
+| Authorization | Server-side authorization helpers and policies; organization/event scoping enforced in every server operation |
+| Background broker | RabbitMQ |
+| RabbitMQ client | `amqplib` or another actively maintained Node-compatible client verified at M0 |
+| Background workers | Separate Node worker entrypoints in the same monorepo; not Next.js request handlers |
+| Email | Provider adapter with local log/test transport; secrets server-only |
+| Charts | Recharts |
+| Dates/time zones | Day.js plus IANA time-zone support |
+| Server tests | Vitest or Jest for unit/integration tests; Playwright for critical browser flows |
+| UI tests | Vitest + React Testing Library |
+| Browser E2E | Playwright |
+| Lint/format | ESLint + Prettier |
+| Type checking | `tsc --noEmit` |
+| API | Next.js Route Handlers under `/api/v1`; Server Actions may be used for same-app mutations where appropriate |
+| API documentation | OpenAPI generated/maintained for externally consumed Route Handler endpoints |
+| CI/CD | Jenkins |
+| Source control / image registry | GitHub + GitHub Container Registry (GHCR) |
+| Local development | Windows, Node.js, pnpm, Neon, native RabbitMQ, native Jenkins |
+| Production serving | Next.js Node runtime using standalone output; reverse proxy/HTTPS at deployment edge |
+| Production packaging | Docker images built on remote Linux only |
 
-  Backend API                         Laravel REST API, API Resources,
-                                      Form Requests
-
-  Authentication                      Laravel Sanctum, first-party SPA
-                                      cookie authentication
-
-  Authorization                       Policies and Spatie Laravel
-                                      Permission, if compatible and
-                                      justified
-
-  Database                            PostgreSQL
-
-  Frontend                            React + TypeScript + Vite
-
-  UI                                  shadcn/ui, Radix UI primitives,
-                                      Tailwind CSS
-
-  Icons                               Lucide React
-
-  Routing                             React Router
-
-  Server state                        TanStack Query
-
-  Client state                        Zustand only where needed
-
-  Forms                               React Hook Form
-
-  Validation                          Zod on frontend; Laravel validation
-                                      on backend
-
-  HTTP                                Axios
-
-  Charts                              Recharts
-
-  Dates                               Day.js
-
-  Backend tests                       Pest
-
-  Frontend tests                      Vitest + React Testing Library
-
-  PHP formatting                      Laravel Pint
-
-  PHP static analysis                 PHPStan + Larastan
-
-  API documentation                   OpenAPI / Swagger
-
-  Message broker                      RabbitMQ
-
-  Queue integration                   A Laravel-compatible RabbitMQ queue
-                                      driver, verified against selected
-                                      Laravel version
-
-  CI/CD                               Jenkins
-
-  Source control / image registry     GitHub + GitHub Container Registry
-                                      (GHCR)
-
-  Local PHP environment               Laravel Herd
-
-  Production web serving              Nginx + PHP-FPM
-
-  Production packaging                Docker images, built remotely
-  -----------------------------------------------------------------------
-
-### Version-selection rules
+### Version-selection and compatibility rules
 
 At M0:
 
-1.  Inspect the currently supported Laravel and PHP versions.
-2.  Choose a Laravel version supported by the PHP version
-    installed/configured in Herd.
-3.  Choose a supported Node.js LTS version and pin it in `.nvmrc` or the
-    repository's chosen version manager configuration.
-4.  Use pnpm and commit `pnpm-lock.yaml`.
-5.  Verify the RabbitMQ Laravel queue driver supports the chosen
-    Laravel/PHP versions before adopting it.
-6.  Pin dependency versions through lockfiles.
-7.  Record the chosen versions in `docs/TECH_STACK.md`.
+1. Select a currently supported Next.js release and compatible React version; record exact versions.
+2. Select a supported Node.js LTS version and pin it in `.nvmrc`.
+3. Use pnpm and commit `pnpm-lock.yaml`; use frozen-lockfile installs in CI.
+4. Verify Drizzle ORM, Drizzle Kit, `pg`, and Neon pooled/direct connection behavior against the chosen versions.
+5. Use a Neon pooled connection string for normal runtime traffic and a direct connection string for migrations/admin tasks where required. Keep both server-only.
+6. Verify the chosen auth library's current Next.js App Router and PostgreSQL adapter support before adopting it.
+7. Verify the RabbitMQ client and worker approach on native Windows and on the intended Linux production runtime.
+8. Pin dependencies through lockfiles and record versions in `docs/TECH_STACK.md`.
 
-Do not assume a particular RabbitMQ package API without checking its
-current documentation and compatibility.
-
-------------------------------------------------------------------------
+Do not assume that a library's old examples or APIs match the selected major versions. Consult current official documentation during M0 and document the exact implementation decisions.
 
 ## 3. Product design direction
 
@@ -216,95 +171,99 @@ Create a premium, polished event-management SaaS interface named
 
 ## 4. Architecture
 
-Use a **modular monolith** for Laravel. Do not split the application
-into microservices.
+Use a **full-stack Next.js modular monolith**. Do not split the product into microservices.
 
--   One Laravel application.
--   One PostgreSQL database.
--   One versioned REST API.
--   Logical modules organized by domain.
--   RabbitMQ-backed asynchronous workers.
--   Separate React SPA in the same repository.
+- One Next.js application using the App Router.
+- One Neon PostgreSQL database (with separate branches/databases for development, testing, and production as appropriate).
+- Server Components for server-rendered reads and page composition.
+- Client Components only for browser interactions that require state, effects, camera access, or browser APIs.
+- Route Handlers for versioned HTTP endpoints and integrations.
+- Server Actions for suitable same-application mutations, with the same validation, authorization, and domain-service rules as Route Handlers.
+- Shared domain/application modules called by Server Actions, Route Handlers, and background workers.
+- RabbitMQ-backed worker process(es) in the same repository, deployed as separate processes/services.
+- The Next.js application is the application in one deployable monolith; do not create a separate backend service or separately deployed SPA.
 
-### High-level request flow
+### Request and processing flow
 
-1.  React sends HTTPS/JSON requests to the Laravel API.
-2.  Laravel authenticates and authorizes the request.
-3.  Laravel validates input and executes domain logic.
-4.  PostgreSQL stores authoritative business state.
-5.  For asynchronous side effects, Laravel records an outbox message in
-    the same database transaction.
-6.  An outbox publisher sends messages to RabbitMQ.
-7.  Queue consumers process notifications, ticket generation, reminders,
-    and reports.
-8.  Consumers are idempotent and acknowledge messages only after
-    successful processing.
+1. Browser requests a Next.js route.
+2. Server Components load data through server-only application/query modules.
+3. Client Components handle interactive UI and call Server Actions or Route Handlers.
+4. Server-side code authenticates the session, validates input, authorizes access, and invokes domain operations.
+5. Drizzle/parameterized SQL writes authoritative business state to Neon PostgreSQL.
+6. Important asynchronous side effects are recorded in an outbox row in the same PostgreSQL transaction.
+7. An outbox publisher sends messages to RabbitMQ.
+8. Dedicated Node worker processes consume notifications, ticket issuance, reminders, and reports.
+9. Consumers are idempotent and acknowledge messages only after successful processing.
+
+### Server/client boundaries
+
+- Never import database clients, secrets, auth internals, or RabbitMQ clients into Client Components.
+- Mark server-only modules with the framework's server-only guard where appropriate.
+- Never expose Neon connection strings, auth secrets, RabbitMQ credentials, or private provider keys through `NEXT_PUBLIC_*`.
+- Treat every Server Action as a public-facing mutation boundary: authenticate, validate, authorize, and rate-limit as appropriate.
+- Route Handler and Server Action code must call shared domain services rather than duplicating business logic.
+- Do not use Server Actions as a substitute for a documented API when an endpoint is consumed externally or by workers/integrations.
+- Use caching deliberately. User-specific, reservation, inventory, and authorization-sensitive data must not be accidentally shared through static or cross-request caches.
+- Document cache/revalidation rules for public event pages and organizer dashboards.
 
 ### Repository layout
 
-Use this as the target structure. Laravel's generated files should
-remain in their conventional locations; do not force every file into
-this example if it conflicts with framework conventions.
+Use this as the target structure. Follow current Next.js conventions and adjust names where required by the selected release; do not fight framework conventions.
 
-``` text
+```text
 eventflow/
-├── backend/
+├── src/
 │   ├── app/
-│   │   ├── Actions/
-│   │   ├── Console/
-│   │   ├── Enums/
-│   │   ├── Events/
-│   │   ├── Exceptions/
-│   │   ├── Http/
-│   │   │   ├── Controllers/Api/V1/
-│   │   │   ├── Middleware/
-│   │   │   ├── Requests/
-│   │   │   └── Resources/
-│   │   ├── Jobs/
-│   │   ├── Listeners/
-│   │   ├── Models/
-│   │   ├── Notifications/
-│   │   ├── Policies/
-│   │   └── Services/
-│   ├── database/
-│   │   ├── factories/
-│   │   ├── migrations/
-│   │   └── seeders/
-│   ├── routes/
-│   ├── tests/
-│   ├── Dockerfile
-│   └── composer.json
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── app/
-│   │   ├── components/
-│   │   │   ├── ui/
-│   │   │   └── shared/
-│   │   ├── features/
-│   │   │   ├── auth/
-│   │   │   ├── organizations/
-│   │   │   ├── events/
-│   │   │   ├── tickets/
-│   │   │   ├── reservations/
-│   │   │   ├── check-in/
-│   │   │   ├── notifications/
-│   │   │   └── analytics/
-│   │   ├── hooks/
-│   │   ├── layouts/
-│   │   ├── lib/
-│   │   ├── routes/
-│   │   ├── schemas/
+│   │   ├── (public)/
+│   │   ├── (auth)/
+│   │   ├── (attendee)/
+│   │   ├── (organizer)/
+│   │   ├── (check-in)/
+│   │   ├── (admin)/
+│   │   └── api/v1/
+│   ├── components/
+│   │   ├── ui/
+│   │   └── shared/
+│   ├── features/
+│   │   ├── auth/
+│   │   ├── organizations/
+│   │   ├── events/
+│   │   ├── tickets/
+│   │   ├── reservations/
+│   │   ├── check-in/
+│   │   ├── notifications/
+│   │   └── analytics/
+│   ├── server/
+│   │   ├── auth/
+│   │   ├── db/
+│   │   ├── domain/
 │   │   ├── services/
-│   │   ├── stores/
-│   │   └── types/
-│   ├── Dockerfile
-│   ├── nginx.conf
-│   └── package.json
+│   │   ├── repositories/
+│   │   ├── messaging/
+│   │   └── security/
+│   ├── lib/
+│   ├── hooks/
+│   ├── schemas/
+│   ├── stores/
+│   └── types/
+├── workers/
+│   ├── outbox-publisher.ts
+│   ├── notifications.worker.ts
+│   ├── tickets.worker.ts
+│   ├── reminders.worker.ts
+│   └── reports.worker.ts
+├── db/
+│   ├── schema/
+│   ├── migrations/
+│   └── seed/
+├── public/
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
 ├── infrastructure/
+│   ├── Dockerfile
 │   └── nginx/
-│       ├── backend.conf
-│       └── frontend.conf
 ├── jenkins/
 │   └── README.md
 ├── docs/
@@ -315,45 +274,42 @@ eventflow/
 │   ├── DEPLOYMENT.md
 │   └── TECH_STACK.md
 ├── Jenkinsfile
+├── drizzle.config.ts
+├── next.config.ts
+├── package.json
+├── pnpm-lock.yaml
+├── .nvmrc
 ├── .gitignore
 ├── README.md
 └── project_plan.md
 ```
 
-### Backend conventions
+### Server conventions
 
--   Keep controllers thin.
--   Use Form Requests for request validation.
--   Use API Resources for response serialization.
--   Use policies for resource authorization.
--   Put complex domain operations in Actions or Services.
--   Use enums for finite status values.
--   Use database transactions for multi-step business operations.
--   Avoid business logic in Eloquent model observers unless there is a
-    clear reason.
--   Keep API routes versioned under `/api/v1`.
--   Return consistent error response structures.
--   Never trust frontend-provided user IDs, roles, prices, inventory,
-    totals, or permissions.
+- Keep Route Handlers thin.
+- Keep Server Actions thin and treat them as untrusted public entry points.
+- Use Zod schemas for all external input and environment validation.
+- Put business rules in domain/application services, not page components or route files.
+- Use repositories/query modules for database access where they add clarity; avoid unnecessary abstraction around simple Drizzle queries.
+- Use explicit database transactions for multi-step business operations.
+- Use raw parameterized SQL or Drizzle's supported locking features for row-level locking; verify generated SQL and Neon compatibility.
+- Use enums or validated string unions for finite states, with database constraints where practical.
+- Centralize authorization checks and enforce them on the server for every protected operation.
+- Return consistent API error structures from Route Handlers.
+- Never trust browser-provided user IDs, roles, prices, inventory, totals, or permissions.
 
 ### Frontend conventions
 
--   Organize by feature/domain.
--   Keep shared primitives in `components/ui` and reusable application
-    components in `components/shared`.
--   Use TanStack Query for remote/server state.
--   Use Zustand only for genuinely shared client-only state.
--   Use React Hook Form + Zod for forms.
--   Keep API calls in feature service modules.
--   Keep shared API configuration and error handling in
-    `lib`/`services`.
--   Avoid giant components and giant global stores.
--   Avoid making the entire application a client component
-    unnecessarily.
--   Use route-level lazy loading where appropriate.
--   Keep TypeScript strict; avoid `any`.
-
-------------------------------------------------------------------------
+- Organize by feature/domain.
+- Keep shadcn primitives in `components/ui` and application-level components in `components/shared`.
+- Prefer Server Components for read-heavy pages and initial data loading.
+- Add `"use client"` only to components that require client-side interaction.
+- Use TanStack Query only where client cache, polling, optimistic updates, or repeated client fetching genuinely help.
+- Use Zustand only for genuinely shared client-only state.
+- Use React Hook Form + Zod for complex forms; native/server validation still remains authoritative.
+- Avoid giant components and giant global stores.
+- Keep TypeScript strict; avoid `any`.
+- Use route-level loading/error boundaries and accessible loading, empty, and failure states.
 
 ## 5. Roles and authorization
 
@@ -409,25 +365,26 @@ organization membership roles separately from global platform roles.
 
 Features:
 
--   Registration and login.
--   Logout.
--   Email verification.
--   Password reset.
--   Profile editing.
--   Avatar upload.
--   Global platform roles.
--   Organization memberships.
--   Secure session handling.
+- Registration and login.
+- Logout and session revocation.
+- Email verification.
+- Password reset.
+- Profile editing.
+- Avatar upload.
+- Global platform roles.
+- Organization memberships.
+- Secure session handling.
 
-Authentication:
+Authentication implementation:
 
--   Use Laravel Sanctum for first-party SPA cookie authentication.
--   Use secure, HttpOnly, SameSite cookies.
--   Configure Sanctum stateful domains, CORS, CSRF, and local
-    development origins correctly.
--   Do not store long-lived bearer tokens in localStorage.
--   Use HTTPS in production.
--   Apply rate limits to authentication endpoints.
+- At M0, evaluate Better Auth and Auth.js against current Next.js App Router support, Neon PostgreSQL adapter support, email verification, password reset, cookie/session security, and role integration.
+- Select one library and document the reason in `docs/TECH_STACK.md` before M1. Do not mix two auth systems.
+- Prefer secure, HttpOnly, SameSite cookies and database-backed sessions where supported.
+- Never store long-lived bearer tokens in localStorage.
+- Use HTTPS in production.
+- Apply rate limits to authentication endpoints and sensitive Server Actions.
+- Ensure server-side session retrieval is used in protected layouts and, critically, in every mutation/query authorization boundary. Layout checks alone are insufficient.
+- Use a secure password hashing algorithm supported by the selected auth library; document parameters and avoid custom cryptography.
 
 ### 6.2 Organizations and teams
 
@@ -686,90 +643,78 @@ real payment processing exists.
 
 ------------------------------------------------------------------------
 
-## 7. PostgreSQL data model
+## 7. Neon PostgreSQL data model
+
+Neon PostgreSQL is the authoritative system of record. Use a development branch and separate test/production branches or databases; do not point automated tests at production data.
 
 Proposed primary tables:
 
-  -----------------------------------------------------------------------
-  Table                               Purpose
-  ----------------------------------- -----------------------------------
-  `users`                             User accounts
-
-  `organizations`                     Organizer organizations
-
-  `organization_user`                 Organization membership and
-                                      membership role
-
-  `roles` / `permissions`             Global role/permission definitions
-                                      if using package
-
-  `events`                            Event records
-
-  `event_categories`                  Event categories
-
-  `event_staff`                       Event-specific staff assignments
-
-  `ticket_types`                      Ticket type and inventory
-                                      configuration
-
-  `reservations`                      Reservation header
-
-  `reservation_items`                 Ticket type, quantity, price
-                                      snapshot
-
-  `tickets`                           Individual ticket records
-
-  `check_ins`                         Ticket check-in records
-
-  `notifications`                     In-app notifications
-
-  `media`                             Uploaded file metadata, if not
-                                      using a suitable package
-
-  `outbox_messages`                   Transactional outbox
-
-  `processed_messages`                Consumer idempotency records
-
-  `activity_logs`                     Important user/system actions
-
-  `organization_invitations`          Secure organization invitations
-  -----------------------------------------------------------------------
+| Table | Purpose |
+|---|---|
+| `users` | User accounts (or the selected auth library's compatible user tables) |
+| `sessions` / auth tables | Sessions, accounts, verification tokens, password reset data as required by the chosen auth library |
+| `organizations` | Organizer organizations |
+| `organization_user` | Organization membership and membership role |
+| `roles` / `permissions` | Global role/permission definitions if justified |
+| `events` | Event records |
+| `event_categories` | Event categories |
+| `event_staff` | Event-specific staff assignments |
+| `ticket_types` | Ticket type and inventory configuration |
+| `reservations` | Reservation header |
+| `reservation_items` | Ticket type, quantity, price snapshot |
+| `tickets` | Individual ticket records |
+| `check_ins` | Ticket check-in records |
+| `notifications` | In-app notifications |
+| `media` | Uploaded file metadata |
+| `outbox_messages` | Transactional outbox |
+| `processed_messages` | Consumer idempotency records |
+| `activity_logs` | Important user/system actions |
+| `organization_invitations` | Secure organization invitations |
 
 ### Key relationships
 
--   User belongs to many organizations through `organization_user`.
--   Organization has many events.
--   Event belongs to a category.
--   Event has many ticket types.
--   Event has many assigned staff through `event_staff`.
--   User creates many reservations.
--   Event receives many reservations.
--   Reservation has many reservation items.
--   Reservation item references a ticket type.
--   Confirmed reservation produces individual tickets.
--   Ticket has at most one successful check-in.
--   User receives many notifications.
+- User belongs to many organizations through `organization_user`.
+- Organization has many events.
+- Event belongs to a category.
+- Event has many ticket types.
+- Event has many assigned staff through `event_staff`.
+- User creates many reservations.
+- Event receives many reservations.
+- Reservation has many reservation items.
+- Reservation item references a ticket type.
+- Confirmed reservation produces individual tickets.
+- Ticket has at most one successful check-in.
+- User receives many notifications.
 
 ### Database engineering requirements
 
--   Use foreign keys.
--   Add unique constraints for slugs, ticket codes/tokens, and
-    idempotency keys as appropriate.
--   Index foreign keys and frequently filtered columns.
--   Add composite indexes based on actual query patterns.
--   Use `numeric/decimal` for money, never floating-point.
--   Store timestamps consistently in UTC; preserve event time zone
-    separately.
--   Use explicit enum/status strategy (document whether PHP enums +
-    strings or PostgreSQL enums are used).
--   Use soft deletes only where they make sense; do not soft-delete
-    inventory or financial history in a way that breaks invariants.
--   Add database constraints for important invariants where practical.
--   Use factories and seeders for repeatable development data.
--   Document schema and inventory counter semantics in
-    `docs/DATABASE.md`.
+- Define schema with Drizzle and commit generated migration files.
+- Use Drizzle Kit for migrations; review generated SQL before applying it.
+- Use Neon pooled connection strings for normal application traffic where suitable; use a direct connection string for migrations and operations that require it.
+- Keep pooled and direct URLs in server-only environment variables (for example `DATABASE_URL` and `DIRECT_URL`); never prefix them with `NEXT_PUBLIC_`.
+- Do not run schema migrations automatically on every app startup or every Jenkins build against production.
+- Use a dedicated ephemeral/test Neon branch or isolated test database for integration tests; clean it safely after the job, or use a local/test PostgreSQL service if Neon branch provisioning is not appropriate.
+- Use foreign keys.
+- Add unique constraints for slugs, ticket codes/tokens, and idempotency keys as appropriate.
+- Index foreign keys and frequently filtered columns.
+- Add composite indexes based on actual query patterns.
+- Use `numeric/decimal` for money, never floating-point.
+- Store timestamps consistently in UTC; preserve event time zone separately.
+- Use explicit enum/status strategy (document whether TypeScript unions + text/check constraints or PostgreSQL enums are used).
+- Use soft deletes only where they make sense; do not soft-delete inventory or booking history in a way that breaks invariants.
+- Add database constraints for important invariants where practical.
+- Use factories and seed scripts for repeatable development data.
+- Document schema, Neon branching, connection pooling, and inventory counter semantics in `docs/DATABASE.md`.
 
-------------------------------------------------------------------------
+### Neon-specific correctness and operational rules
+
+- Understand that Neon may suspend compute on free/idle plans and that the first request after idle may be slower; do not treat a cold start as an application defect without measuring.
+- Use connection pooling for application traffic and avoid creating a new database pool per request/module instance.
+- Keep pool sizes conservative for serverless or horizontally scaled runtimes.
+- Ensure transactions and row locks use a connection/driver mode that supports them. Do not use a stateless HTTP query mode for workflows that require a multi-statement transaction or `SELECT ... FOR UPDATE`.
+- Validate concurrency behavior with real PostgreSQL integration tests against a Neon-compatible PostgreSQL environment.
+- Use a direct connection for migration tooling if the pooler/driver combination requires it.
+- Never log connection strings or credentials.
 
 ## 8. RabbitMQ architecture
 
@@ -858,7 +803,7 @@ must not block a queue forever.
 
 ### Reservation expiration
 
-Use Laravel Scheduler to find due pending reservations and dispatch
+Use Next.js Scheduler to find due pending reservations and dispatch
 expiration work. The worker must re-check state and expiration inside a
 transaction. Do not rely solely on a delayed RabbitMQ message as the
 authoritative expiration mechanism.
@@ -871,849 +816,684 @@ is not sent twice to the same reservation.
 
 ### Local RabbitMQ
 
-Install RabbitMQ and its Erlang prerequisite natively on Windows. Enable
-the Management Plugin. Use a dedicated local user/vhost for EventFlow
-rather than the default guest account for application connections.
+Install RabbitMQ and its Erlang prerequisite natively on Windows. Enable the Management Plugin. Use a dedicated local user/vhost for EventFlow rather than the default guest account for application connections.
 
-------------------------------------------------------------------------
+Use a Node-compatible AMQP client. Keep connection management in a server-only messaging module and worker processes. Reconnect with bounded backoff, handle channel errors, and close connections cleanly on shutdown.
 
-## 9. Local development on Windows with Laravel Herd
+## 9. Local development on Windows
 
-**Docker must not be required for local development or local testing.**
-
-Use Laravel Herd to open and run the Laravel project. Keep the backend
-in the Herd-managed project directory and use Herd's PHP runtime.
+**Docker must not be required for local development or local testing.** Use Next.js directly on the native Windows Node.js runtime. Next.js Node.js/pnpm is no longer part of this project because there is no Node.js/Next.js application.
 
 ### Local services
 
-  Service       Local approach
-  ------------- ---------------------------------------------
-  Laravel/PHP   Laravel Herd
-  Composer      Herd-provided or installed Composer
-  Frontend      Node.js + pnpm
-  PostgreSQL    Native Windows PostgreSQL service
-  DB UI         pgAdmin or DBeaver
-  RabbitMQ      Native Windows RabbitMQ + Erlang
-  Jenkins       Native Windows Jenkins installation/service
-  Git           Git for Windows
-  Docker        Not installed/used locally
+| Service | Local approach |
+|---|---|
+| Application | Next.js App Router |
+| Runtime | Node.js LTS pinned in `.nvmrc` |
+| Package manager | pnpm |
+| Database | Neon PostgreSQL hosted service |
+| Database UI | Neon Console, pgAdmin, or DBeaver |
+| RabbitMQ | Native Windows RabbitMQ + Erlang |
+| Jenkins | Native Windows Jenkins installation/service |
+| Git | Git for Windows |
+| Docker | Not installed/used locally; remote Linux builds only |
 
-### Herd project layout
+### Suggested local URLs and endpoints
 
-Keep the Laravel application in `backend/`. Configure Herd to
-recognize/open that directory. The frontend remains in `frontend/` and
-runs through Vite.
+| Service | Address |
+|---|---|
+| Next.js | `http://localhost:3000` |
+| RabbitMQ AMQP | `127.0.0.1:5672` |
+| RabbitMQ Management | `http://localhost:15672` |
+| Jenkins | `http://localhost:8080` |
+| Neon PostgreSQL | Neon-provided connection strings; do not hardcode an assumed host |
 
-Use Herd's site/domain configuration for a stable local backend hostname
-if desired. Do not assume `php artisan serve` is required when Herd is
-serving the project.
+### Local setup and commands
 
-### Suggested local URLs
+At repository root:
 
-These are defaults and may be changed to match Herd configuration:
-
-  Service               Address
-  --------------------- -------------------------------------------------
-  Laravel API           Herd-managed local domain, documented in `.env`
-  React/Vite            `http://localhost:5173`
-  PostgreSQL            `127.0.0.1:5432`
-  RabbitMQ AMQP         `127.0.0.1:5672`
-  RabbitMQ Management   `http://localhost:15672`
-  Jenkins               `http://localhost:8080`
-
-### Local commands
-
-Backend:
-
-``` powershell
-cd backend
-composer install
-php artisan key:generate
-php artisan migrate
-```
-
-Use Herd to serve/open the Laravel project. If using Herd's terminal,
-verify `php`, `composer`, and `php artisan` resolve to the expected Herd
-runtime.
-
-Frontend:
-
-``` powershell
-cd frontend
+```powershell
+corepack enable
 pnpm install
 pnpm dev
 ```
 
-Queue worker:
+The application should be opened at `http://localhost:3000`.
 
-``` powershell
-cd backend
-php artisan queue:work rabbitmq
+Database setup:
+
+```powershell
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
 ```
 
-Scheduler during development:
+The exact scripts must be defined in `package.json` during M0. Migrations must target the configured development Neon branch, never production by accident. Add an explicit environment guard before destructive/reset scripts.
 
-``` powershell
-cd backend
-php artisan schedule:work
+RabbitMQ workers (run in separate terminals):
+
+```powershell
+pnpm worker:outbox
+pnpm worker:notifications
+pnpm worker:tickets
 ```
 
-Run each long-running process in a separate terminal or configure a
-suitable native Windows process manager later. Do not make a Docker
-Compose file a prerequisite for any local workflow.
+Add the remaining worker scripts as those consumers are implemented. A scheduler process should also run separately in development once reservation expiry/reminders are introduced.
 
-### Local environment configuration
+Run the Next.js development server and each long-running worker in separate terminals. Do not make Docker Compose a prerequisite for any local workflow.
 
-Backend `.env.example` should document variables such as:
+### Environment configuration
 
-``` dotenv
-APP_NAME=EventFlow
-APP_ENV=local
-APP_DEBUG=true
-APP_URL=http://eventflow.test
+Create `.env.example` with placeholders and documentation. Expected server-only variables include:
 
-DB_CONNECTION=pgsql
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_DATABASE=eventflow
-DB_USERNAME=eventflow
-DB_PASSWORD=
+```dotenv
+NODE_ENV=development
+APP_URL=http://localhost:3000
 
-SESSION_DRIVER=database
-QUEUE_CONNECTION=rabbitmq
+# Neon pooled runtime URL
+DATABASE_URL=
+# Neon direct URL for migration tooling, when required
+DIRECT_URL=
 
-RABBITMQ_HOST=127.0.0.1
-RABBITMQ_PORT=5672
-RABBITMQ_USER=eventflow
-RABBITMQ_PASSWORD=
-RABBITMQ_VHOST=eventflow
+AUTH_SECRET=
+AUTH_URL=http://localhost:3000
 
-MAIL_MAILER=log
+RABBITMQ_URL=amqp://eventflow:CHANGE_ME@127.0.0.1:5672/eventflow
+MAIL_FROM=
+MAIL_PROVIDER_API_KEY=
+
+# Public values only; no credentials or secrets
+NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-Frontend `.env.example` should document the API base URL and any
-public-only build-time variables.
+Use the environment variable names required by the selected auth package, and document any differences. Do not commit `.env`, `.env.local`, credentials, SMTP/API keys, or production secrets. Validate required variables at startup/build using a schema, while ensuring browser bundles only receive explicitly public values.
 
-Do not commit `.env` files, credentials, SMTP passwords, or production
-secrets.
+### Neon branch strategy
 
-### Sanctum local setup
+- Create a dedicated development branch in Neon for local work.
+- Create a separate test branch/database for CI/integration tests.
+- Keep production isolated and protected.
+- Document how to create/reset branches and how to rotate credentials.
+- Avoid sharing one mutable database branch between parallel developers or CI jobs.
+- Never run seed/reset scripts against production.
+- Be conscious of free-plan compute/storage/branch limits; do not assume unlimited free CI databases.
 
-Choose and document a stable local domain strategy. Configure:
+### Authentication and browser security
 
--   `SANCTUM_STATEFUL_DOMAINS`.
--   Session cookie domain.
--   CORS allowed origins.
--   `supports_credentials`.
--   CSRF cookie initialization.
--   Axios `withCredentials`.
--   Axios `withXSRFToken` where supported by the chosen Axios version.
-
-Prefer same-site local domains or a Vite proxy if that simplifies cookie
-behavior. Verify login, CSRF, refresh, logout, and protected API calls
-in a real browser.
-
-------------------------------------------------------------------------
+- Configure the chosen auth library's trusted origins, cookie settings, and production URL.
+- Use same-origin Next.js Route Handlers/Server Actions where possible to simplify cookie behavior.
+- Protect state-changing operations against CSRF according to the auth/framework mechanism.
+- Validate `Origin`/trusted host for sensitive mutations where appropriate.
+- Set secure cookie flags in production.
+- Verify login, logout, session expiry, email verification, password reset, and protected server operations in a real browser.
+- Do not assume hiding a route or checking a layout is sufficient authorization.
 
 ## 10. Jenkins CI from M0
 
-Jenkins must be installed/configured during M0. The first Jenkinsfile
-should exist before feature development.
+Jenkins must be installed/configured during M0. The first Jenkinsfile should exist before feature development.
 
 ### Local Jenkins approach
 
-Run Jenkins natively on Windows. It should execute local CI using
-installed tools and native services.
+Run Jenkins natively on Windows. It should execute local CI using installed tools and a dedicated Neon test database/branch plus native RabbitMQ test vhost.
 
 The Jenkins agent must have access to:
 
--   Git.
--   The selected PHP runtime and Composer.
--   Node.js and pnpm.
--   PostgreSQL test database.
--   RabbitMQ test vhost or test broker.
--   Required environment variables/credentials.
+- Git.
+- The pinned Node.js runtime.
+- pnpm via Corepack or the documented installation method.
+- Neon test database credentials stored in Jenkins Credentials.
+- RabbitMQ test broker/vhost.
+- Required test environment variables.
 
-Do not make Docker Desktop, Docker Engine, or local container execution
-a dependency of local Jenkins CI.
+Do not make Docker Desktop, Docker Engine, Node.js, pnpm, or local container execution a dependency of local Jenkins CI.
 
 ### Pipeline progression
 
-  -----------------------------------------------------------------------
-  Milestone                           Jenkins responsibility
-  ----------------------------------- -----------------------------------
-  M0                                  Checkout, dependency/config
-                                      validation, initial
-                                      backend/frontend checks
-
-  M1                                  Backend auth tests and frontend
-                                      validation/tests
-
-  M2--M7                              Run all relevant backend/frontend
-                                      tests on each change
-
-  M8                                  RabbitMQ integration tests,
-                                      worker/retry/idempotency checks
-
-  M9                                  Full quality gates and production
-                                      build checks
-
-  M10                                 Remote Linux Docker image build,
-                                      GHCR push, deployment, smoke tests
-  -----------------------------------------------------------------------
+| Milestone | Jenkins responsibility |
+|---|---|
+| M0 | Checkout, frozen-lockfile install, lint/typecheck/build smoke checks, database connectivity and migration validation against test DB |
+| M1 | Authentication/authorization tests and frontend validation |
+| M2–M7 | Full unit/integration/browser test coverage for implemented features |
+| M8 | RabbitMQ integration, worker/retry/idempotency/outbox checks |
+| M9 | Full quality gates, security checks, production build |
+| M10 | Remote Linux Docker image build, GHCR push, deployment, smoke tests |
 
 ### Suggested pipeline stages
 
-1.  Checkout.
-2.  Detect changed areas if useful, without skipping required full
-    validation on main.
-3.  Install backend dependencies.
-4.  Install frontend dependencies.
-5.  PHP formatting check (Pint test mode).
-6.  PHP static analysis (Larastan).
-7.  Backend unit/feature tests.
-8.  Frontend lint.
-9.  Frontend TypeScript check.
-10. Frontend unit/component tests.
-11. Frontend production build.
-12. API/integration tests.
-13. RabbitMQ integration tests when relevant.
-14. Archive test reports/build artifacts.
-15. On main/release branch: invoke remote Linux build/deployment agent.
-16. Build and tag images.
-17. Push to GHCR.
-18. Deploy.
-19. Health/smoke checks.
-20. Report deployment result.
+1. Checkout.
+2. Install the pinned Node.js toolchain and pnpm.
+3. Install dependencies with `pnpm install --frozen-lockfile`.
+4. ESLint.
+5. Prettier check.
+6. TypeScript check.
+7. Unit/component tests.
+8. PostgreSQL integration tests against the dedicated test branch/database.
+9. RabbitMQ integration tests when relevant.
+10. Playwright critical-flow tests when provisioned.
+11. Next.js production build.
+12. Archive test reports/build artifacts.
+13. On main/release branch: invoke remote Linux build/deployment agent.
+14. Build and tag images.
+15. Push to GHCR.
+16. Deploy.
+17. Health/smoke checks.
+18. Report deployment result.
 
 ### CI requirements
 
--   Use Jenkins credentials store; never hardcode secrets in
-    Jenkinsfile.
--   Pin tool versions where practical.
--   Use lockfile-based dependency installs.
--   Fail the pipeline on lint, type, test, or build errors.
--   Archive test reports.
--   Avoid exposing `.env` or secret values in logs.
--   Prevent unsafe concurrent deployments.
--   Use a protected main branch and pull requests.
--   Use GitHub webhooks where practical.
--   Keep Jenkinsfile in source control.
--   Document Jenkins installation, plugins, credentials, and agent setup
-    in `jenkins/README.md`.
+- Use Jenkins Credentials; never hardcode secrets in Jenkinsfile.
+- Pin Node and package manager versions.
+- Use lockfile-based dependency installs.
+- Fail on lint, type, test, migration validation, or build errors.
+- Archive test reports.
+- Avoid exposing `.env` or secret values in logs.
+- Prevent unsafe concurrent deployments and production migrations.
+- Use protected branches and pull requests.
+- Use GitHub webhooks where practical.
+- Keep Jenkinsfile in source control.
+- Document Jenkins installation, plugins, credentials, agent setup, PowerShell commands, and environment variables in `jenkins/README.md`.
+- Ensure Jenkins stages are Windows/PowerShell-compatible; do not assume Bash syntax on the native Windows controller/agent.
 
 ### Remote Docker builds
 
-At M10, use a remote Linux Jenkins agent/build host with Docker
-installed. It can build the Dockerfiles and push images to GHCR. The
-Windows development machine does not need Docker.
+At M10, use a remote Linux Jenkins agent/build host with Docker installed. It can build the Dockerfiles and push images to GHCR. The Windows development machine does not need Docker.
 
-If no remote host is available during early development, keep
-image-build/deploy stages disabled or gated, but keep CI stages fully
-operational.
-
-------------------------------------------------------------------------
+If no remote host is available during early development, keep image-build/deploy stages disabled or gated, but keep CI stages fully operational.
 
 ## 11. Docker and production packaging
 
-Docker is for production packaging/deployment only. Do not add a local
-Docker Compose dependency to developer instructions.
+Docker is for production packaging/deployment only. Do not add a local Docker Compose dependency to developer instructions.
 
-### Backend image
+### Next.js application image
 
-Create `backend/Dockerfile` for the Laravel PHP-FPM application.
+Create a root `Dockerfile` for the Next.js application.
 
 Requirements:
 
--   Use a supported PHP base image compatible with the selected Laravel
-    version.
--   Install required PHP extensions for PostgreSQL, intl, zip, bcmath,
-    pcntl, and other verified requirements.
--   Install Composer dependencies from `composer.lock`.
--   Use `--no-dev` and optimized autoloading in production.
--   Do not copy `.env`.
--   Set correct writable permissions for Laravel storage/cache.
--   Run as a non-root user where practical.
--   Configure OPcache.
--   Provide a predictable PHP-FPM entrypoint.
--   Ensure the same image can run API PHP-FPM and queue/scheduler
-    commands with different container commands.
+- Use a supported Node.js LTS base image compatible with the selected Next.js release.
+- Use a multi-stage build.
+- Install dependencies from `pnpm-lock.yaml` with frozen-lockfile behavior.
+- Build with the selected Next.js production configuration.
+- Prefer Next.js `output: "standalone"` when compatible with the deployment design.
+- Run as a non-root user where practical.
+- Copy only required runtime artifacts into the final image.
+- Do not copy `.env` files or bake secrets into layers.
+- Keep database and RabbitMQ clients server-only.
+- Configure health checks or a health endpoint that does not leak internals.
+- Ensure the image can run the web process and, where appropriate, worker commands as distinct process roles.
 
-### Backend Nginx image/configuration
+### Worker image/processes
 
-Provide a separate Nginx configuration/image if the chosen deployment
-topology requires it. Nginx should serve Laravel's `public` directory
-and forward PHP requests to PHP-FPM. Deny access to sensitive files and
-dotfiles.
+The same application image may be reused for workers, with distinct commands/entrypoints:
 
-### Frontend image
+- Next.js web process.
+- Outbox publisher.
+- Notification worker.
+- Ticket worker.
+- Reminder worker.
+- Report worker.
+- Scheduler.
 
-Create `frontend/Dockerfile` as a multi-stage build:
+Do not combine unrelated long-lived processes into one improvised shell command. Run them as separate services/processes using the same image where practical.
 
--   Node build stage.
--   Install with frozen pnpm lockfile.
--   Build Vite static output.
--   Nginx runtime stage.
--   SPA fallback routing.
--   Proxy `/api` and Sanctum endpoints to the backend web entry point
-    when using a same-origin deployment.
-
-Important: Vite `VITE_*` values are embedded at build time and are
-public. Never put secrets in frontend build variables.
-
-### Production topology
+### Reverse proxy and production topology
 
 A possible deployment:
 
--   Public Nginx/reverse proxy with HTTPS.
--   Frontend static site served by Nginx.
--   Backend Nginx + PHP-FPM.
--   Laravel queue worker process using the backend image.
--   Laravel scheduler process using the backend image or host scheduler.
--   Managed PostgreSQL or separately hosted PostgreSQL.
--   Managed RabbitMQ or separately hosted RabbitMQ.
--   GHCR for images.
--   Jenkins on a separate CI host/agent.
+- Public reverse proxy/load balancer with HTTPS.
+- Next.js Node server.
+- Separate worker process(es) using the same release image.
+- Scheduler process.
+- Neon PostgreSQL production project/branch.
+- Managed RabbitMQ or separately hosted RabbitMQ.
+- GHCR for images.
+- Jenkins on a separate CI host/agent.
 
-Do not put database passwords or RabbitMQ credentials in images. Inject
-secrets at runtime.
+If static assets or a CDN are used, configure cache headers deliberately. Do not cache personalized or authorization-sensitive responses publicly.
 
-### Container process model
+### Runtime configuration
 
-Do not run unrelated long-lived processes under one improvised shell
-command. Run PHP-FPM, queue worker, and scheduler as separate
-processes/services using the same backend image and distinct commands.
+- Inject `DATABASE_URL`, `DIRECT_URL` (only where needed), auth secrets, RabbitMQ credentials, and mail provider credentials at runtime.
+- Keep `NEXT_PUBLIC_*` values strictly public; they are embedded into browser-visible output.
+- Apply database migrations as a controlled release step using a direct connection and a dedicated migration command, not automatically on every replica startup.
+- Use backward-compatible migrations where possible to support rolling deployments.
+- Validate runtime environment variables before starting the process.
 
 ### Docker ignore files
 
-Create appropriate `.dockerignore` files for backend and frontend.
-Exclude:
+Create an appropriate root `.dockerignore`. Exclude:
 
--   `.env` and secret files.
--   `.git`.
--   Local logs.
--   Local caches.
--   `node_modules` from frontend build context where appropriate.
--   `vendor` from backend build context where dependencies are installed
-    inside the image.
--   Test artifacts not needed at runtime.
+- `.env*` and secret files.
+- `.git`.
+- Local logs and caches.
+- `node_modules`.
+- Test artifacts not needed at runtime.
+- Local coverage output.
+- Development-only files not needed by the build/runtime.
 
-Validate image build and runtime configuration on the remote Linux build
-agent.
-
-------------------------------------------------------------------------
+Validate image build and runtime configuration on the remote Linux build agent.
 
 ## 12. Testing strategy
 
-Tests must be written as features are implemented, not deferred to the
-end.
+Tests must be written as features are implemented, not deferred to the end.
 
-### Backend
+### Application/server
 
--   Pest unit tests for domain logic.
--   Pest feature/API tests.
--   PostgreSQL integration tests.
--   Authorization and policy tests.
--   Transaction and concurrency tests.
--   Queue/consumer tests.
--   Outbox publisher tests.
--   Idempotency tests.
+- Vitest unit tests for domain logic and utilities.
+- Route Handler tests.
+- Server Action tests for validation, authentication, and authorization.
+- Drizzle/PostgreSQL integration tests against an isolated Neon-compatible PostgreSQL database.
+- Authorization and policy tests.
+- Transaction and concurrency tests using real PostgreSQL connections.
+- Queue/consumer tests.
+- Outbox publisher tests.
+- Idempotency tests.
 
 ### Frontend
 
--   Vitest.
--   React Testing Library.
--   Component behavior tests.
--   Form validation tests.
--   Route/permission UX tests.
--   API state/error/loading tests.
+- Vitest.
+- React Testing Library.
+- Component behavior tests.
+- Form validation tests.
+- Loading/error/empty-state tests.
+- Client interaction and accessibility tests.
+
+### Browser end-to-end
+
+Use Playwright for high-value journeys:
+
+- Register/login/logout and session expiry.
+- Create organization and invite member.
+- Create/publish event.
+- Public event discovery.
+- Reservation and simulated checkout.
+- Ticket display and QR check-in.
+- Organizer authorization boundaries.
 
 ### Critical scenarios
 
 #### Inventory concurrency
 
-Given one remaining ticket and two simultaneous reservation attempts,
-exactly one reservation succeeds. The inventory must never become
-negative or exceed capacity.
+Given one remaining ticket and two simultaneous reservation attempts, exactly one reservation succeeds. Inventory must never become negative or exceed capacity. Execute this against real PostgreSQL using independent connections; do not mock the locking behavior.
 
 #### Reservation expiration
 
-An expired pending reservation releases inventory once. A confirmed
-reservation must never have inventory released by a late expiration job.
+An expired pending reservation releases inventory once. A confirmed reservation must never have inventory released by a late expiration job.
 
 #### Confirmation/expiration race
 
-If confirmation and expiration run concurrently, only one valid state
-transition wins. Both operations must be transaction-safe and
-idempotent.
+If confirmation and expiration run concurrently, only one valid state transition wins. Both operations must be transaction-safe and idempotent.
 
 #### Duplicate check-in
 
-Two simultaneous scans of one valid ticket must result in at most one
-successful check-in.
+Two simultaneous scans of one valid ticket must result in at most one successful check-in.
 
 #### Duplicate message delivery
 
-A message delivered more than once must not create duplicate tickets,
-send duplicate business notifications, or repeat a non-idempotent
-operation.
+A message delivered more than once must not create duplicate tickets, send duplicate business notifications, or repeat a non-idempotent operation.
 
 #### Worker failure
 
-A failed consumer must retry according to policy and eventually
-dead-letter the message. It must not loop forever or acknowledge failed
-work.
+A failed consumer must retry according to policy and eventually dead-letter the message. It must not loop forever or acknowledge failed work.
 
 #### Authorization isolation
 
-Users must not access another user's reservations or another
-organization's private resources by guessing IDs.
+Users must not access another user's reservations or another organization's private resources by guessing IDs, invoking Server Actions directly, or calling Route Handlers outside the UI.
 
-#### API validation
+#### API/input validation
 
-Invalid input, invalid state transitions, and unauthorized operations
-must return consistent, appropriate error responses.
-
-------------------------------------------------------------------------
+Invalid input, invalid state transitions, unauthenticated operations, and unauthorized operations must return consistent, appropriate errors.
 
 ## 13. Milestone roadmap
 
 Every milestone must finish with:
 
--   Implemented scope.
--   Automated tests.
--   Passing Jenkins pipeline.
--   Updated documentation.
--   No known regressions in previous milestones.
--   A meaningful Git commit.
--   Updated completion status in this plan.
+- Implemented scope.
+- Automated tests.
+- Passing Jenkins pipeline.
+- Updated documentation.
+- No known regressions in previous milestones.
+- A meaningful Git commit.
+- Updated completion status in this plan.
 
-Do not start the next milestone until the current milestone's acceptance
-criteria pass, unless a documented dependency requires otherwise.
+Do not start the next milestone until the current milestone's acceptance criteria pass, unless a documented dependency requires otherwise.
 
-### M0 --- Repository, local environment, and CI foundation
+### M0 --- Repository, Next.js foundation, Neon, and CI
 
-**Goal:** Both applications and all required local services are ready,
-and Jenkins runs from the start.
+**Goal:** The full-stack Next.js application, required native services, Neon database, and Jenkins pipeline are ready before feature development.
 
 Tasks:
 
-1.  Create GitHub repository and initialize Git.
-2.  Create monorepo structure.
-3.  Configure Laravel Herd and PHP.
-4.  Create Laravel backend.
-5.  Create React + TypeScript + Vite frontend.
-6.  Configure pnpm and commit lockfile.
-7.  Install Tailwind and initialize shadcn/ui.
-8.  Establish EventFlow design tokens, typography, light/dark theme, and
-    base layouts.
-9.  Install/configure native PostgreSQL.
-10. Create local database/user.
-11. Install Erlang and RabbitMQ natively.
-12. Enable RabbitMQ Management Plugin and create dedicated user/vhost.
-13. Install Jenkins natively.
-14. Configure GitHub repository integration/webhook.
-15. Create initial Jenkinsfile.
-16. Configure backend/frontend environment examples.
-17. Configure local CORS/Sanctum strategy.
-18. Create initial docs and README.
-19. Add backend/frontend health or smoke checks.
+1. Create GitHub repository and initialize Git.
+2. Create the monorepo/single-app repository structure.
+3. Install and pin Node.js LTS and pnpm.
+4. Create Next.js App Router application with strict TypeScript.
+5. Configure Tailwind CSS and initialize shadcn/ui.
+6. Establish EventFlow design tokens, typography, light/dark theme, and base layouts.
+7. Create Drizzle schema/migration setup and connect to a Neon development branch.
+8. Configure separate pooled runtime and direct migration connection variables.
+9. Verify database connectivity and a harmless migration on the development/test branch.
+10. Install Erlang and RabbitMQ natively on Windows.
+11. Enable RabbitMQ Management Plugin and create dedicated user/vhost.
+12. Install Jenkins natively on Windows.
+13. Configure GitHub repository integration/webhook.
+14. Create initial Jenkinsfile with PowerShell-compatible stages.
+15. Add lint, formatting, typecheck, test, and production build scripts.
+16. Add a server-only database module and a minimal health/status endpoint.
+17. Evaluate and select the authentication library; do not implement full auth until M1.
+18. Create `.env.example` and validate environment configuration.
+19. Create initial docs and README.
+20. Add a basic outbox/worker connectivity proof only if it can be done without prematurely implementing M8 domain workflows.
 
 Acceptance criteria:
 
--   Herd serves the Laravel backend.
--   Vite starts the React frontend.
--   React can call a test API endpoint.
--   PostgreSQL connection works.
--   RabbitMQ connection and management UI work.
--   Jenkins checks out the repository and runs initial backend/frontend
-    validation.
--   No local Docker installation is required.
--   `.env` and credentials are not committed.
+- `pnpm dev` starts the Next.js application at `http://localhost:3000`.
+- A server-rendered page loads successfully.
+- A test Route Handler returns a healthy response.
+- The application can query the Neon development database from server-only code.
+- Migrations run through the documented Drizzle workflow against the intended branch.
+- RabbitMQ connection and management UI work locally.
+- Jenkins checks out the repository and runs frozen install, lint, typecheck, tests, and production build.
+- No local Docker installation is required.
+- No PHP, Composer, Laravel, or Herd dependency remains.
+- `.env` and credentials are not committed.
 
 ### M1 --- Authentication and user management
 
-Backend:
+- Registration.
+- Login/logout.
+- Database-backed sessions using the auth library selected in M0.
+- Email verification.
+- Password reset.
+- Profile management.
+- Global platform roles.
+- Server-side authorization helpers.
+- Rate limits for authentication and sensitive operations.
 
--   Registration.
--   Login/logout.
--   Sanctum SPA authentication.
--   Email verification.
--   Password reset.
--   Profile management.
--   Roles/permissions.
--   Policies.
--   Rate limits.
-
-Frontend:
-
--   Login/register.
--   Forgot/reset password.
--   Profile page.
--   Protected routes.
--   Auth state and session handling.
--   Form validation and feedback.
+UI:
+- Login/register.
+- Forgot/reset password.
+- Profile page.
+- Protected route groups and authenticated layouts.
+- Session loading/expiry handling.
+- Form validation and feedback.
 
 Acceptance criteria:
-
--   Full browser-based login/logout flow works with CSRF/cookies.
--   Users can register and verify email through the configured
-    local/test mail flow.
--   Protected endpoints reject unauthenticated users.
--   Authorization tests pass.
--   Jenkins passes.
+- Full browser-based authentication flow works.
+- Session cookies are secure and server-side protected operations validate the session.
+- Email verification and password reset work through the configured local/test mail flow.
+- Direct Server Action/Route Handler calls cannot bypass authorization.
+- Authorization tests pass.
+- Jenkins passes.
 
 ### M2 --- Organizations and teams
 
-Backend:
+Server:
+- Organization CRUD.
+- Membership table.
+- Invitations.
+- Invitation acceptance.
+- Membership roles.
+- Ownership rules.
+- Member removal.
 
--   Organization CRUD.
--   Membership pivot.
--   Invitations.
--   Invitation acceptance.
--   Membership roles.
--   Ownership rules.
--   Member removal.
-
-Frontend:
-
--   Create organization.
--   Organization settings.
--   Member list.
--   Invite flow.
--   Invitation management.
--   Role assignment.
+UI:
+- Create organization.
+- Organization settings.
+- Member list.
+- Invite flow.
+- Invitation management.
+- Role assignment.
 
 Acceptance criteria:
-
--   An organizer can create/manage an organization.
--   Members can join through secure invitations.
--   Cross-organization access is rejected.
--   Tests and Jenkins pass.
+- An organizer can create/manage an organization.
+- Members can join through secure invitations.
+- Cross-organization access is rejected.
+- Tests and Jenkins pass.
 
 ### M3 --- Event management
 
-Backend:
+Server:
+- Event CRUD.
+- Categories.
+- Venue/location and time zone.
+- Banner upload using a storage abstraction.
+- Draft/publish/cancel/complete lifecycle.
+- Event managers and check-in staff assignment.
+- Server-side policies and audit records.
 
--   Event CRUD.
--   Categories.
--   Venue/location and time zone.
--   Banner upload.
--   Draft/publish/cancel/complete transitions.
--   Staff assignments.
--   Event policies.
-
-Frontend:
-
--   Organizer dashboard shell.
--   Event list.
--   Create/edit event forms.
--   Event details.
--   Category management.
--   Publishing controls.
--   Status/registration availability display.
+UI:
+- Organizer event list.
+- Create/edit event forms.
+- Event detail/preview.
+- Publish/cancel workflows.
+- Staff assignment UI.
 
 Acceptance criteria:
-
--   Organizers can create and publish events.
--   Only authorized users can manage events.
--   Public API exposes only published, intentionally public fields.
--   Tests and Jenkins pass.
+- Authorized organizers can manage their events.
+- Public users see only published events and approved fields.
+- Event state transitions are validated.
+- Tests and Jenkins pass.
 
 ### M4 --- Ticket types and inventory
 
-Backend:
+Server:
+- Ticket type CRUD.
+- Price/currency.
+- Capacity.
+- Sale windows.
+- Per-reservation limits.
+- Inventory counter/ledger semantics.
+- Database constraints and indexes.
 
--   Ticket type CRUD.
--   Price/currency.
--   Capacity.
--   Sale windows.
--   Purchase quantity limits.
--   Availability calculations.
--   Inventory constraints.
-
-Frontend:
-
--   Ticket type management.
--   Create/edit ticket dialogs/forms.
--   Pricing and capacity display.
--   Availability status.
+UI:
+- Ticket type management.
+- Capacity and sales status.
+- Validation and clear inventory feedback.
 
 Acceptance criteria:
+- Ticket types cannot exceed event/ticket inventory rules.
+- Money uses exact decimal handling.
+- Price and capacity are always computed/validated server-side.
+- Tests and Jenkins pass.
 
--   Events support multiple ticket types.
--   Invalid prices, capacities, and date windows are rejected.
--   Inventory invariants are tested.
--   Tests and Jenkins pass.
+### M5 --- Public event discovery
 
-### M5 --- Event discovery
-
-Backend:
-
--   Public listing.
--   Search.
--   Filters.
--   Sorting.
--   Pagination.
--   Event detail.
--   Featured events.
-
-Frontend:
-
--   Landing page.
--   Discovery/listing page.
--   Event cards.
--   Search/filter controls.
--   Event details.
--   Responsive public navigation.
+Server/UI:
+- Public landing page.
+- Event listing.
+- Search.
+- Category/date/location/price filters.
+- Sorting and pagination.
+- Event detail page.
+- Related events.
+- SEO metadata and social sharing metadata.
 
 Acceptance criteria:
-
--   Visitors can discover published events without login.
--   Filters and pagination work.
--   Draft/cancelled/private data is not exposed.
--   Tests and Jenkins pass.
+- Only published public events appear.
+- Filters and pagination work.
+- Public caching does not leak private/user-specific data.
+- Tests and Jenkins pass.
 
 ### M6 --- Reservations and simulated checkout
 
-Backend:
+Server:
+- Reservation creation.
+- 10-minute inventory hold.
+- Transactional inventory reservation.
+- PostgreSQL row locks/conditional updates.
+- Price snapshots.
+- Simulated checkout confirmation.
+- Expiration.
+- Idempotency keys.
+- Transactional outbox records.
 
--   Reservation and item models.
--   Temporary holds.
--   Transactional inventory locking.
--   Confirmation.
--   Expiration.
--   Cancellation policy.
--   Booking history.
--   Idempotent state transitions.
-
-Frontend:
-
--   Ticket selection.
--   Booking summary.
--   Simulated checkout.
--   Countdown.
--   Confirmation.
--   Reservation history/details.
+UI:
+- Ticket selection.
+- Reservation summary.
+- Countdown/hold expiry display.
+- Simulated checkout.
+- Reservation history/status.
 
 Acceptance criteria:
-
--   A user can reserve available tickets.
--   Inventory cannot oversell under concurrent requests.
--   Expiration releases inventory exactly once.
--   Confirmation/expiration race is handled.
--   Duplicate confirmation is safe.
--   No real payment data is collected.
--   Tests and Jenkins pass.
+- Concurrent reservation test proves capacity cannot be oversold.
+- Confirmation and expiration races are safe.
+- Expiration releases inventory exactly once.
+- No real payment gateway or card data is used.
+- Tests and Jenkins pass.
 
 ### M7 --- QR tickets and check-in
 
-Backend:
+Server:
+- Individual ticket issuance.
+- Secure QR token generation.
+- Ticket listing/details.
+- Check-in endpoint/action.
+- Staff assignment enforcement.
+- Atomic check-in and audit history.
 
--   Ticket issuance model/service.
--   Unique ticket token/code.
--   QR payload generation.
--   Ticket validation.
--   Atomic check-in.
--   Staff assignment enforcement.
--   Check-in history.
-
-Frontend:
-
--   My Tickets.
--   Ticket detail/download.
--   QR display.
--   Check-in dashboard.
--   Camera scanner.
--   Manual code lookup.
--   Result states and statistics.
+UI:
+- Attendee ticket wallet.
+- QR display.
+- Assigned event list.
+- Camera scanner.
+- Manual ticket lookup.
+- Scan result states.
 
 Acceptance criteria:
-
--   Confirmed reservations produce one ticket per unit.
--   Valid tickets can be checked in.
--   Duplicate scans are rejected.
--   Unauthorized staff cannot check in tickets for unassigned events.
--   Tests and Jenkins pass.
+- Confirmed reservations issue the correct number of tickets.
+- QR tokens reveal no personal information.
+- Duplicate/invalid/cancelled scans are rejected.
+- Concurrent duplicate scans yield at most one successful check-in.
+- Tests and Jenkins pass.
 
 ### M8 --- RabbitMQ asynchronous workflows
 
-Backend:
-
--   Verify/install Laravel RabbitMQ driver.
--   Configure exchanges, queues, bindings, and DLX.
--   Implement transactional outbox.
--   Implement publisher.
--   Implement notification consumer.
--   Implement ticket-generation consumer.
--   Implement reminders.
--   Implement report consumer.
--   Implement retries and idempotency.
--   Add structured logging and monitoring.
-
-Frontend:
-
--   Notification center.
--   Read/unread state.
--   Notification history.
--   Report status/download.
+- Transactional outbox publisher.
+- RabbitMQ exchanges, queues, routing keys, and DLQs.
+- Notification worker.
+- Ticket/QR worker if issuance is asynchronous.
+- Reservation expiration/reminder worker.
+- Event reminder worker.
+- Report worker foundation.
+- Retry/backoff and idempotent consumers.
+- Correlation IDs, message schema versions, structured logs.
+- Worker health and operational documentation.
 
 Acceptance criteria:
+- Business transaction and outbox record commit atomically.
+- Publisher retries safely.
+- Consumers are idempotent.
+- Bounded retries and DLQ behavior are verified.
+- Duplicate delivery does not duplicate side effects.
+- Jenkins RabbitMQ integration tests pass.
 
--   Important domain events are recorded in the outbox in the same DB
-    transaction.
--   Publisher safely retries failed publishing.
--   Consumers acknowledge only successful work.
--   Duplicate deliveries are safe.
--   Retry limits and dead-letter behavior work.
--   Email/in-app notification workflows work.
--   Tests and Jenkins pass.
+### M9 --- Analytics, reporting, and hardening
 
-### M9 --- Analytics, reports, and hardening
-
-Backend:
-
--   Organizer analytics.
--   Admin analytics.
--   Reservation/ticket/attendance aggregates.
--   CSV generation.
--   Activity logs.
--   Query/index optimization.
--   Security review.
-
-Frontend:
-
--   Organizer dashboard charts.
--   Admin dashboard.
--   Date filters.
--   KPI cards.
--   CSV/report interface.
--   Empty/loading/error states.
-
-Quality:
-
--   Full authorization audit.
--   Upload validation/security.
--   Rate-limit review.
--   Logging/error review.
--   Accessibility review.
--   Responsive UI review.
--   Performance review.
--   Full regression suite.
+- Organizer dashboard KPIs.
+- Platform admin analytics.
+- Ticket-type performance.
+- Reservation and attendance trends.
+- CSV exports.
+- Background report generation and download.
+- Activity log review.
+- Security and performance review.
+- Accessibility and responsive polish.
+- Database query/index review.
+- Operational health/observability.
 
 Acceptance criteria:
+- Analytics reconcile with underlying booking/ticket records.
+- Financial figures are labeled simulated booking value.
+- Large reports are generated asynchronously.
+- Authorization and regression suites pass.
+- Jenkins passes.
 
--   Analytics match underlying database records.
--   CSV exports are correct and authorized.
--   No known critical/high security issues remain.
--   Full test suite and Jenkins pass.
+### M10 --- Production packaging, remote build, and deployment
 
-### M10 --- Production images and continuous deployment
-
-Tasks:
-
-1.  Finalize backend Dockerfile.
-2.  Finalize backend Nginx configuration/image.
-3.  Finalize frontend Dockerfile.
-4.  Add `.dockerignore` files.
-5.  Configure production runtime environment.
-6.  Provision remote Linux build/deployment host.
-7.  Configure Jenkins remote agent/credentials.
-8.  Build versioned images.
-9.  Push images to GHCR.
-10. Deploy backend/frontend.
-11. Configure PostgreSQL and RabbitMQ endpoints.
-12. Run migrations safely.
-13. Start queue workers.
-14. Configure scheduler.
-15. Configure HTTPS and reverse proxy.
-16. Run health/smoke checks.
-17. Verify queue processing.
-18. Document backup and rollback procedures.
+- Root production Dockerfile for Next.js standalone runtime.
+- Worker/scheduler process commands.
+- Production environment validation.
+- Remote Linux Jenkins agent.
+- GHCR image build/tag/push.
+- Neon production connection configuration.
+- Production RabbitMQ configuration.
+- HTTPS/reverse proxy.
+- Controlled migration release step.
+- Deployment and rollback documentation.
+- Health checks and post-deploy smoke tests.
 
 Acceptance criteria:
-
--   Images build on remote Linux without Docker on the developer's
-    Windows machine.
--   Images are pushed to GHCR.
--   Production deployment is automated by Jenkins.
--   Secrets are injected at runtime.
--   Health checks pass.
--   API, frontend, database, and RabbitMQ connectivity work.
--   Queue workers and scheduler operate.
--   Rollback procedure is documented and tested where feasible.
-
-------------------------------------------------------------------------
+- Images build on a remote Linux host.
+- No Docker is required on the Windows development machine.
+- Secrets are injected at runtime.
+- Web and worker processes run independently.
+- Production database migrations are controlled and safe.
+- Deployed app, database, and RabbitMQ workflows pass smoke tests.
 
 ## 14. Jenkinsfile implementation guidance
 
-The Jenkinsfile should be introduced in M0 and expanded incrementally.
+The Jenkinsfile must be introduced in M0 and expanded incrementally.
 
-Use declarative pipeline where practical. Prefer named stages and clear
-failure messages.
+Use declarative pipeline where practical. The native Windows pipeline must use PowerShell-compatible steps.
 
 Potential stages:
 
-``` text
+```text
 Checkout
- ├── Backend Dependencies
- ├── Frontend Dependencies
- ├── PHP Formatting
- ├── PHP Static Analysis
- ├── Backend Tests
- ├── Frontend Lint
- ├── Frontend Typecheck
- ├── Frontend Tests
- ├── Frontend Production Build
- ├── API / Integration Tests
- ├── RabbitMQ Integration Tests
+ ├── Node Toolchain
+ ├── Frozen pnpm Install
+ ├── ESLint
+ ├── Prettier Check
+ ├── TypeScript Check
+ ├── Unit/Component Tests
+ ├── PostgreSQL Integration Tests
+ ├── RabbitMQ Integration Tests (when implemented)
+ ├── Playwright Critical Flows (when provisioned)
+ ├── Next.js Production Build
  └── Main/Release only
-      ├── Remote Docker Build
+      ├── Remote Linux Docker Build
       ├── Push to GHCR
-      ├── Deploy
+      ├── Controlled Migration/Deploy
       └── Smoke Tests
 ```
 
 Implementation notes:
 
--   Do not assume Linux shell syntax on a native Windows Jenkins agent;
-    use PowerShell or explicitly provision a suitable agent.
--   Use Jenkins credentials binding.
--   Do not echo secrets.
--   Use PostgreSQL test database credentials separate from development
-    credentials.
--   Ensure test data is isolated and cleaned.
--   RabbitMQ integration tests should use a dedicated test vhost/queues.
--   Avoid concurrent production deployments.
--   Keep CI usable even when remote deployment infrastructure is
-    unavailable.
--   Document all required Jenkins plugins and tool installations.
--   Add branch/PR behavior and main-branch deployment gates.
+- Do not assume Bash/Linux shell syntax on a native Windows Jenkins agent; use PowerShell or explicitly provision a separate Linux agent for Linux-only work.
+- Use Jenkins Credentials binding.
+- Never echo secrets or print full connection strings.
+- Use a dedicated Neon test branch/database, not the developer's or production database.
+- Ensure test data is isolated and cleaned safely.
+- RabbitMQ integration tests should use a dedicated test vhost/queues.
+- Avoid concurrent production deployments and migrations.
+- Keep CI usable even when remote deployment infrastructure is unavailable.
+- Document required Jenkins plugins, Node/pnpm installation, credentials, and agent setup.
+- Add branch/PR behavior and main-branch deployment gates.
 
 ------------------------------------------------------------------------
 
 ## 15. Security and operational requirements
 
--   Sanctum cookie-based SPA authentication.
--   CSRF protection.
--   Strict CORS configuration.
--   Backend authorization for every protected resource.
--   Request validation through Form Requests.
--   Rate limiting on login, registration, booking, and sensitive
-    endpoints.
--   Safe upload MIME/type/size validation.
--   Store uploads outside executable paths.
--   Use unguessable ticket tokens.
--   Never place personal data in QR payloads.
--   Protect RabbitMQ management credentials.
--   Use TLS in production.
--   Keep secrets out of Git, frontend bundles, Docker images, and logs.
--   Use structured logs with correlation IDs.
--   Avoid logging passwords, tokens, or sensitive personal data.
--   Implement database backup/restore guidance.
--   Monitor queue depth, failed jobs/messages, and worker health.
--   Provide health endpoints that do not disclose secrets or
-    infrastructure details.
+- Use the selected authentication library's secure session/cookie mechanisms.
+- Enforce CSRF/trusted-origin protections for state-changing operations.
+- Validate every Server Action and Route Handler input.
+- Perform server-side authorization for every protected resource and mutation.
+- Never rely on client-side route guards or hidden controls for security.
+- Rate-limit login, registration, invitations, booking, scanning, and sensitive endpoints.
+- Validate upload MIME type, file size, and content; store uploads in non-executable storage.
+- Use unguessable ticket tokens; never place personal data in QR payloads.
+- Protect Neon, RabbitMQ, auth, and mail credentials.
+- Use TLS in production.
+- Keep secrets out of Git, browser bundles, Docker images, and logs.
+- Use structured logs with correlation IDs.
+- Avoid logging passwords, tokens, connection strings, or sensitive personal data.
+- Implement database backup/restore guidance and test recovery procedures where feasible.
+- Monitor Neon compute/connection usage, query latency, RabbitMQ queue depth, failed messages, and worker health.
+- Provide health endpoints that do not disclose secrets or infrastructure details.
+- Apply secure headers and a restrictive Content Security Policy where compatible with the app.
+- Keep dependencies patched and run dependency/security audits in CI.
+- Ensure public caching cannot expose personalized, reservation, or organizer-only data.
 
 ------------------------------------------------------------------------
 
@@ -1721,25 +1501,17 @@ Implementation notes:
 
 Maintain these documents as implementation progresses:
 
--   `README.md`: project overview, prerequisites, local setup, commands,
-    testing.
--   `project_plan.md`: this plan; milestone status and accepted
-    decisions.
--   `docs/TECH_STACK.md`: exact dependency/runtime versions and
-    rationale.
--   `docs/ARCHITECTURE.md`: system boundaries and request/message flows.
--   `docs/DATABASE.md`: ERD, schema, constraints, indexes, inventory
-    semantics.
--   `docs/API.md`: endpoint documentation and authentication behavior.
--   `docs/RABBITMQ.md`: exchanges, queues, routing, message schemas,
-    retries, DLQ.
--   `docs/DEPLOYMENT.md`: image build, GHCR, deployment, environment,
-    migrations, rollback.
--   `jenkins/README.md`: Jenkins setup, plugins, tools, credentials,
-    agents, webhook.
+- `README.md`: project overview, prerequisites, local setup, commands, testing.
+- `project_plan.md`: this plan; milestone status and accepted decisions.
+- `docs/TECH_STACK.md`: exact dependency/runtime versions and rationale.
+- `docs/ARCHITECTURE.md`: Next.js server/client boundaries, Route Handlers, Server Actions, worker processes, and request/message flows.
+- `docs/DATABASE.md`: ERD, Drizzle schema, migrations, Neon branches/pooling, constraints, indexes, inventory semantics.
+- `docs/API.md`: Route Handler endpoints, schemas, authentication, authorization, and error conventions.
+- `docs/RABBITMQ.md`: exchanges, queues, routing, message schemas, retries, DLQ, worker operations.
+- `docs/DEPLOYMENT.md`: Docker image build, GHCR, remote Linux deployment, environment, migrations, rollback.
+- `jenkins/README.md`: Jenkins setup, plugins, tools, credentials, Windows agents, webhook, and remote Linux agent.
 
-Update documentation in the same milestone that changes the behavior or
-architecture.
+Update documentation in the same milestone that changes behavior or architecture.
 
 ------------------------------------------------------------------------
 
@@ -1747,74 +1519,83 @@ architecture.
 
 A milestone is complete only when:
 
-1.  All listed functional requirements are implemented.
-2.  Backend and frontend code follow the agreed architecture.
-3.  Relevant automated tests exist and pass.
-4.  Formatting, lint, typecheck, and static analysis pass.
-5.  Jenkins pipeline is green.
-6.  No secrets or local-only files are committed.
-7.  Documentation is updated.
-8.  Manual smoke checks are completed for user-visible flows.
-9.  Database migrations work from a clean database.
+1. All listed functional requirements are implemented.
+2. Server and UI code follow the agreed Next.js modular-monolith architecture.
+3. Relevant automated tests exist and pass.
+4. Formatting, lint, typecheck, and applicable static/security analysis pass.
+5. Jenkins pipeline is green.
+6. No secrets or local-only files are committed.
+7. Documentation is updated.
+8. Manual smoke checks are completed for user-visible flows.
+9. Database migrations work from a clean, isolated test database/branch.
 10. A meaningful Git commit is created.
 11. The working tree is clean, unless explicitly documented otherwise.
-12. The milestone status and any deviations are recorded in
-    `project_plan.md`.
+12. The milestone status and any deviations are recorded in `project_plan.md`.
 
-Do not claim a feature is complete merely because the UI exists. Verify
-backend authorization, persistence, failure states, and tests.
+Do not claim a feature is complete merely because the UI exists. Verify server-side authorization, persistence, failure states, and tests.
 
 ------------------------------------------------------------------------
 
-## 18. Instructions for OpenCode
+## 18. Antigravity implementation instructions
 
 Treat this document as the source of truth.
 
-### Working method
+### Before implementation
 
--   Work on one milestone at a time.
--   Before implementation, inspect the existing repository and current
-    milestone status.
--   Do not overwrite existing work or make broad unrelated refactors.
--   Do not silently change the stack or architecture.
--   If a required package is incompatible, investigate alternatives and
-    document the decision before proceeding.
--   Do not invent environment values, credentials, or external service
-    availability.
--   Ask the user only when a decision genuinely blocks safe progress.
--   Prefer complete, production-minded implementations over placeholder
-    code.
--   Do not add Docker as a local development prerequisite.
--   Use Laravel Herd as the expected local way to open and run the
-    backend.
--   Keep Jenkins functional from M0 onward.
--   Add tests alongside each feature.
--   Run the relevant checks before declaring a task complete.
--   Do not skip failing tests or weaken assertions to obtain a green
-    pipeline.
--   Never commit `.env`, credentials, generated secrets, or private
-    keys.
--   Do not add real payment processing.
--   Keep RabbitMQ workflows idempotent and failure-safe.
--   Update this plan's milestone status and documentation after
-    completing work.
+- Inspect the repository, current branch, working tree, and existing project files before changing anything.
+- Inspect installed Node.js, pnpm, Git, Jenkins, RabbitMQ, and available Neon configuration without printing secrets.
+- Verify current official documentation and package compatibility for the exact Next.js, React, Drizzle, Neon, auth, and RabbitMQ versions.
+- If the repository already contains work, preserve it and report conflicts before modifying files.
+- Produce an M0 checklist and identify blockers before broad implementation.
+
+### Non-negotiable architecture
+
+- Full-stack Next.js App Router monolith; no Laravel/PHP backend, no Vite-based separate SPA, and no separately deployed backend.
+- Neon PostgreSQL is the primary database.
+- Drizzle ORM/Kit is the planned database layer; validate driver, pooling, transaction, and row-lock behavior.
+- RabbitMQ remains a core asynchronous processing requirement.
+- Jenkins is operational from M0 and maintained throughout.
+- Windows-native local development. No local Docker or Docker Compose.
+- Docker is reserved for remote Linux production image builds/deployment at M10.
+- Use strict TypeScript and keep secrets/server-only modules out of browser bundles.
+- Do not introduce microservices.
+- Do not implement real payment processing or collect payment-card data.
+- Preserve the Indigo & Violet visual direction and customize shadcn/ui.
+
+### Implementation discipline
+
+- Work on one milestone at a time.
+- Implement M0 first. Do not begin M1 until M0 acceptance criteria pass and the user explicitly approves proceeding.
+- Do not silently change stack, architecture, milestone scope, or product requirements.
+- Verify package compatibility and current APIs before installing or coding against libraries.
+- Prefer framework conventions and maintainable code over unnecessary abstractions.
+- Treat every Server Action and Route Handler as an untrusted boundary: validate, authenticate, authorize, and rate-limit as appropriate.
+- Never rely on frontend route guards for security.
+- Keep PostgreSQL authoritative; RabbitMQ messages are not proof of business success.
+- Use transactions, row locks/conditional updates, outbox, and idempotent consumers for critical workflows.
+- Do not use stateless database access modes for operations requiring multi-statement transactions or row locks.
+- Keep Neon credentials, auth secrets, RabbitMQ credentials, and mail credentials out of source control and browser bundles.
+- Do not weaken, skip, or delete tests merely to make CI pass.
+- Do not run migrations, seeders, or destructive commands against production without explicit approval and safeguards.
+- Do not add Docker to local development or make it a prerequisite for local Jenkins.
+- Update `project_plan.md`, documentation, and milestone status as work progresses.
 
 ### Required milestone report
 
 At the end of each milestone, report:
 
-1.  Summary of completed work.
-2.  Important files/modules added or changed.
-3.  Database migrations and schema changes.
-4.  Tests/checks executed and their results.
-5.  Jenkins build result.
-6.  Manual verification performed.
-7.  Commit hash and working-tree status.
-8.  Known limitations or deferred work.
-9.  Updated milestone status in this file.
+1. Summary of completed work.
+2. Important files/directories created or changed.
+3. Database migrations/schema changes and the Neon branch/database used (never reveal credentials).
+4. Dependencies and exact versions added/changed.
+5. Tests/checks executed and results.
+6. Jenkins build number/result and stages.
+7. Manual verification steps/results.
+8. Git commit hash and working-tree status.
+9. Known limitations, risks, and follow-up work.
+10. Updated milestone tracker and acceptance criteria.
 
-Do not start the next milestone automatically unless the user explicitly
-asks OpenCode to continue.
+Do not automatically continue to the next milestone. Stop and wait for the user's explicit approval.
 
 ------------------------------------------------------------------------
 
@@ -1822,37 +1603,19 @@ asks OpenCode to continue.
 
 Update this section as work progresses.
 
-  -----------------------------------------------------------------------
-  Milestone               Description             Status
-  ----------------------- ----------------------- -----------------------
-  M0                      Repository, Herd, local In progress
-                          services, Jenkins       
-                          foundation              
-
-  M1                      Authentication and user Not started
-                          management              
-
-  M2                      Organizations and teams Not started
-
-  M3                      Event management        Not started
-
-  M4                      Ticket types and        Not started
-                          inventory               
-
-  M5                      Event discovery         Not started
-
-  M6                      Reservations and        Not started
-                          simulated checkout      
-
-  M7                      QR tickets and check-in Not started
-
-  M8                      RabbitMQ workflows      Not started
-
-  M9                      Analytics and hardening Not started
-
-  M10                     Production images and   Not started
-                          CD                      
-  -----------------------------------------------------------------------
+| Milestone | Description | Status |
+|---|---|---|
+| M0 | Repository, Next.js, Neon, native services, Jenkins foundation | Complete (awaiting Jenkins SCM job run & M1 approval) |
+| M1 | Authentication and user management | Not started |
+| M2 | Organizations and teams | Not started |
+| M3 | Event management | Not started |
+| M4 | Ticket types and inventory | Not started |
+| M5 | Event discovery | Not started |
+| M6 | Reservations and simulated checkout | Not started |
+| M7 | QR tickets and check-in | Not started |
+| M8 | RabbitMQ workflows | Not started |
+| M9 | Analytics and hardening | Not started |
+| M10 | Production images and deployment | Not started |
 
 ------------------------------------------------------------------------
 
@@ -1860,28 +1623,24 @@ Update this section as work progresses.
 
 EventFlow is complete when:
 
--   Users can register, authenticate, and manage profiles.
--   Organizers can create organizations and manage teams.
--   Organizers can create, publish, and manage events.
--   Events support multiple ticket types and inventory.
--   Visitors can discover and search published events.
--   Attendees can reserve tickets without overselling.
--   Reservation expiration releases inventory correctly.
--   Confirmed reservations generate unique QR tickets.
--   Authorized staff can scan and validate tickets.
--   Duplicate check-ins are rejected.
--   RabbitMQ processes notifications and background work.
--   Failed messages retry and eventually dead-letter.
--   Consumers are idempotent.
--   Analytics and CSV reports work.
--   Backend and frontend automated tests pass.
--   Jenkins validates every change.
--   Production Docker images build on a remote Linux environment.
--   Jenkins can deploy and verify the production application.
--   Local development remains possible using Laravel Herd and native
-    Windows services without Docker.
+- Users can register, authenticate, and manage profiles.
+- Organizers can create organizations and manage teams.
+- Organizers can create, publish, and manage events.
+- Events support multiple ticket types and inventory.
+- Visitors can discover and search published events.
+- Attendees can reserve tickets without overselling.
+- Reservation expiration releases inventory correctly.
+- Confirmed reservations generate unique QR tickets.
+- Authorized staff can scan and validate tickets.
+- Duplicate check-ins are rejected.
+- RabbitMQ processes notifications and background work.
+- Failed messages retry and eventually dead-letter.
+- Consumers are idempotent.
+- Analytics and CSV reports work.
+- Application and browser tests pass.
+- Jenkins validates every change.
+- Production Docker images build on a remote Linux environment.
+- Jenkins can deploy and verify the production application.
+- Local development works on Windows using Node.js/pnpm, Neon, and native RabbitMQ/Jenkins without Docker.
 
-**Project principle:** Build a reliable, well-tested modular monolith
-with meaningful asynchronous workflows. Prefer correctness,
-maintainability, and demonstrable engineering decisions over unnecessary
-complexity.
+**Project principle:** Build a reliable, well-tested full-stack modular monolith with meaningful asynchronous workflows. Prefer correctness, maintainability, and demonstrable engineering decisions over unnecessary complexity.
