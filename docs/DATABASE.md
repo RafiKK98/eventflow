@@ -26,7 +26,8 @@ Rationale:
 - **Schema:** `public`
 - **Engine:** PostgreSQL `18.7`
 - **Transaction support:** Verified on both pooled and direct endpoints via `pnpm db:verify`
-- **Initial migration applied:** `db/migrations/0000_bizarre_ezekiel_stane.sql` (`system_metadata` table)
+- **Initial M0 migration applied:** `db/migrations/0000_bizarre_ezekiel_stane.sql` (`system_metadata` table)
+- **M1 auth migration applied:** `db/migrations/0001_next_masked_marvel.sql` (`user`, `session`, `account`, `verification` tables with `UNIQUE("email")`, `UNIQUE("token")`, `user_role_check` constraint, FK cascades, and indexes on `session.user_id`, `account.user_id`, and `verification.identifier`)
 
 ## Migration Workflow
 

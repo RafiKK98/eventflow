@@ -26,6 +26,18 @@ export const serverEnvSchema = z.object({
       "RABBITMQ_URL must be an AMQP URI"
     )
     .optional(),
+  BETTER_AUTH_SECRET: z
+    .string()
+    .min(32, "BETTER_AUTH_SECRET must be at least 32 characters")
+    .optional(),
+  BETTER_AUTH_URL: z.string().url().optional(),
+  MAIL_FROM: z.string().min(1).default("no-reply@eventflow.local"),
+  MAIL_TRANSPORT: z.enum(["local-file", "memory", "log"]).default("local-file"),
+  MAIL_PROVIDER_API_KEY: z.string().optional(),
+  TRUST_PROXY: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
 
 export const publicEnvSchema = z.object({

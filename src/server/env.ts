@@ -16,7 +16,17 @@ export function getServerEnv(): ServerEnv {
       DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
       DB_POOL_MAX: process.env.DB_POOL_MAX,
       RABBITMQ_URL: process.env.RABBITMQ_URL,
+      BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+      BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+      MAIL_FROM: process.env.MAIL_FROM,
+      MAIL_TRANSPORT: process.env.MAIL_TRANSPORT,
+      MAIL_PROVIDER_API_KEY: process.env.MAIL_PROVIDER_API_KEY,
+      TRUST_PROXY: process.env.TRUST_PROXY,
     });
   }
   return cachedServerEnv;
+}
+
+export function resetServerEnvCacheForTests() {
+  cachedServerEnv = null;
 }

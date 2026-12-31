@@ -1605,8 +1605,8 @@ Update this section as work progresses.
 
 | Milestone | Description | Status |
 |---|---|---|
-| M0 | Repository, Next.js, Neon, native services, Jenkins foundation | Complete (awaiting Jenkins SCM job run & M1 approval) |
-| M1 | Authentication and user management | Not started |
+| M0 | Repository, Next.js, Neon, native services, Jenkins foundation | Complete |
+| M1 | Authentication and user management | Complete (awaiting Jenkins run & M2 approval) |
 | M2 | Organizations and teams | Not started |
 | M3 | Event management | Not started |
 | M4 | Ticket types and inventory | Not started |

@@ -23,6 +23,9 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Local dev mail capture (contains verification/reset links - never commit!)
+.eventflow-mail/
+
 # Misc
 .DS_Store
 Thumbs.db

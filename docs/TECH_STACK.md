@@ -60,4 +60,4 @@ Recorded at **M0 initialization**. Do not blindly upgrade major versions during 
 | RBAC / organization extensibility | Official organization & role plugins aligned with EventFlow M2 | Requires manual modeling |
 | Next.js App Router support | Native Route Handler & Server Component helpers | Supported, with slightly more config boilerplate |
 
-**Decision:** Select **Better Auth** for M1 implementation (pinned during M1 setup). Do not mix Better Auth and Auth.js.
+**Decision:** Selected **Better Auth (`1.7.32`)** and implemented in M1 with `react-hook-form` (`7.94.0`), `@hookform/resolvers` (`7.1.2`), and `@radix-ui/react-label` (`2.1.23`). See [AUTHENTICATION.md](./AUTHENTICATION.md).
