@@ -18,6 +18,12 @@ pipeline {
     stage('Checkout') {
       steps {
         checkout scm
+        powershell '''
+          $ErrorActionPreference = 'Stop'
+          # Re-materialize tracked files using .gitattributes (e.g. eol=lf)
+          # so an existing Jenkins workspace never retains stale CRLF endings.
+          git checkout-index --force --all
+        '''
       }
     }
 
