@@ -10,12 +10,44 @@ pipeline {
     CI = 'true'
     NEXT_TELEMETRY_DISABLED = '1'
     NODE_ENV = 'test'
+    PNPM_HOME_LOCAL = "${WORKSPACE}_tools\\pnpm"
+    PATH = "${WORKSPACE}_tools\\pnpm\\node_modules\\.bin;${env.PATH}"
   }
 
   stages {
     stage('Checkout') {
       steps {
         checkout scm
+      }
+    }
+
+    stage('Bootstrap pnpm') {
+      steps {
+        powershell '''
+          $ErrorActionPreference = 'Stop'
+          $pkgManager = (node -p "require('./package.json').packageManager").Trim()
+          if (-not $pkgManager -or -not $pkgManager.StartsWith('pnpm@')) {
+            throw "Expected packageManager in package.json to be pnpm@<version>, got: $pkgManager"
+          }
+          $expectedVersion = $pkgManager.Substring(5)
+          $pnpmBin = Join-Path $env:PNPM_HOME_LOCAL 'node_modules\.bin\pnpm.cmd'
+          $needsInstall = $true
+          if (Test-Path $pnpmBin) {
+            $currentVersion = (& $pnpmBin -v).Trim()
+            if ($currentVersion -eq $expectedVersion) {
+              $needsInstall = $false
+              Write-Host "Using cached workspace-local pnpm $currentVersion"
+            }
+          }
+          if ($needsInstall) {
+            Write-Host "Bootstrapping $pkgManager into $env:PNPM_HOME_LOCAL"
+            New-Item -ItemType Directory -Force -Path $env:PNPM_HOME_LOCAL | Out-Null
+            npm.cmd install --prefix $env:PNPM_HOME_LOCAL --no-save $pkgManager
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to bootstrap $pkgManager"
+            }
+          }
+        '''
       }
     }
 

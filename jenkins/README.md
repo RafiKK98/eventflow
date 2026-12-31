@@ -13,14 +13,15 @@ Jenkins runs **natively on Windows** at `C:\Jenkins` (`http://localhost:8080`). 
 All stages use `powershell` steps (never Bash/sh syntax):
 
 1. **Checkout** — Checks out the repository from Git.
-2. **Toolchain Check** — Logs `node -v`, `pnpm -v`, and `git --version`.
-3. **Install Dependencies** — Runs `pnpm install --frozen-lockfile`.
-4. **Lint** — Runs `pnpm lint`.
-5. **Format Check** — Runs `pnpm format:check`.
-6. **TypeScript Check** — Runs `pnpm typecheck`.
-7. **Unit & Component Tests** — Runs `pnpm test:run`.
-8. **Database Migration Validation** — Runs `pnpm db:check` to verify Drizzle schema/migration snapshot consistency.
-9. **Production Build** — Runs `pnpm build`.
+2. **Bootstrap pnpm** — Reads `packageManager` from `package.json` (currently `pnpm@12.25.1`) and installs that exact version into `${WORKSPACE}_tools\pnpm` using `npm.cmd` (no Corepack or global install required), prepending its `.bin` directory to `PATH` for all subsequent stages.
+3. **Toolchain Check** — Logs `node -v`, `pnpm -v`, and `git --version`.
+4. **Install Dependencies** — Runs `pnpm install --frozen-lockfile`.
+5. **Lint** — Runs `pnpm lint`.
+6. **Format Check** — Runs `pnpm format:check`.
+7. **TypeScript Check** — Runs `pnpm typecheck`.
+8. **Unit & Component Tests** — Runs `pnpm test:run`.
+9. **Database Migration Validation** — Runs `pnpm db:check` to verify Drizzle schema/migration snapshot consistency.
+10. **Production Build** — Runs `pnpm build`.
 
 ## Setting Up the EventFlow Job in Jenkins
 
