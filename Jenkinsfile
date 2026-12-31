@@ -3,6 +3,7 @@ pipeline {
 
   options {
     disableConcurrentBuilds()
+    skipDefaultCheckout(true)
     timeout(time: 20, unit: 'MINUTES')
   }
 
@@ -17,12 +18,26 @@ pipeline {
   stages {
     stage('Checkout') {
       steps {
+        deleteDir()
         checkout scm
         powershell '''
           $ErrorActionPreference = 'Stop'
-          # Re-materialize tracked files using .gitattributes (e.g. eol=lf)
-          # so an existing Jenkins workspace never retains stale CRLF endings.
-          git checkout-index --force --all
+          Write-Host "HEAD:" (git rev-parse HEAD)
+          Write-Host "core.autocrlf:" (git config --show-origin --get core.autocrlf)
+          $eolConfig = git config --show-origin --get core.eol 2>$null
+          if ($eolConfig) { Write-Host "core.eol:" $eolConfig } else { Write-Host "core.eol: (unset)" }
+          Write-Host "gitattributes (.prettierrc):"
+          git check-attr -a -- .prettierrc
+          foreach ($f in @('.prettierrc', 'package.json', 'src/app/page.tsx')) {
+            $bytes = [System.IO.File]::ReadAllBytes((Join-Path (Get-Location) $f))
+            $crlf = 0; $lf = 0
+            for ($i = 0; $i -lt $bytes.Length; $i++) {
+              if ($bytes[$i] -eq 10) {
+                if ($i -gt 0 -and $bytes[$i - 1] -eq 13) { $crlf++ } else { $lf++ }
+              }
+            }
+            Write-Host "$f -> CRLF: $crlf, LF-only: $lf"
+          }
         '''
       }
     }
