@@ -30,7 +30,7 @@ pipeline {
             throw "Expected packageManager in package.json to be pnpm@<version>, got: $pkgManager"
           }
           $expectedVersion = $pkgManager.Substring(5)
-          $pnpmBin = Join-Path $env:PNPM_HOME_LOCAL 'node_modules\.bin\pnpm.cmd'
+          $pnpmBin = Join-Path $env:PNPM_HOME_LOCAL 'node_modules\\.bin\\pnpm.cmd'
           $needsInstall = $true
           if (Test-Path $pnpmBin) {
             $currentVersion = (& $pnpmBin -v).Trim()
